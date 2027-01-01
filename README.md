@@ -2,13 +2,17 @@
 [![rank](https://make.fun/badge/best-curling-game-20261228-2125/htyo00/curling-house-draw-guard-takeout/rank.svg)](https://make.fun/c/best-curling-game-20261228-2125)
 [![reward](https://make.fun/badge/best-curling-game-20261228-2125/htyo00/curling-house-draw-guard-takeout/reward.svg)](https://make.fun/c/best-curling-game-20261228-2125)
 
-# Curling House — draw, guard & takeout vs the CPU skip
+# Curling House Arena — sweepers, skip calls, draw & takeout vs the CPU
 
 A complete curling match in the browser, built for the
 [make.fun best curling game bounty](https://make.fun/c/best-curling-game-20261228-2125)
 ($100). Four ends, six stones a team, the hammer to the team that does not
 score, and a CPU skip that calls draws, guards and takeouts by simulating
-deliveries against the same physics you throw with.
+deliveries against the same physics you throw with. The arena is alive:
+crowd and ad boards around the sheet, two sweepers in team jackets working
+in front of the sliding stone, the skip calling the shot from the house in
+a speech bubble, and a broadcast HUD with shot call, live speed and
+distance to the button.
 
 ![Cover](screenshots/1-cover.jpg)
 
@@ -43,7 +47,7 @@ WebAudio.
 - `game/src/config.js` — sheet geometry, teams, match shape
 - `game/src/physics.js` — friction, curl, sweeping, collisions, counting
 - `game/src/ai.js` — the CPU skip's shot selection and line solving
-- `game/src/render.js` — sheet, house, stones, brush trail, scoreboard
+- `game/src/render.js` — arena, crowd, curlers, house, stones, broadcast HUD
 - `game/src/input.js` — mouse and keyboard
 - `game/src/audio.js` — synthesised rink sounds
 - `game/src/shots.js` — deterministic screenshot scenes

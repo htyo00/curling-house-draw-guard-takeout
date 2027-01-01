@@ -17,8 +17,8 @@ export function applyShot(state, name) {
     state.turnTeam = 'you'; state.phase = 'sliding';
     state.message = 'End 3 — your draw is curling around the guard!';
     state.subMessage = 'Hold S to sweep it onto the button';
-    const sliding = stone('you', 640, 372, 1.2);
-    sliding.vx = 150; sliding.vy = 26; sliding.spin = 1; sliding.moving = true;
+    const sliding = stone('you', 706, 366, 1.2);
+    sliding.vx = 168; sliding.vy = 24; sliding.spin = 1; sliding.moving = true;
     state.shotStone = sliding; state.sweeping = true;
     state.stones = [
       stone('cpu', SHEET.houseX - 118, SHEET.centreY - 58, 0.9),   // guard
@@ -27,11 +27,13 @@ export function applyShot(state, name) {
       stone('you', SHEET.houseX + 62, SHEET.centreY + 52, 2.1),
       stone('cpu', SHEET.houseX - 66, SHEET.centreY + 74, 0.6),
       stone('you', SHEET.houseX - 150, SHEET.centreY + 96, 1.8),   // corner guard
+      stone('cpu', SHEET.houseX - 30, SHEET.centreY - 84, 2.6),    // top of house
+      stone('you', SHEET.houseX + 96, SHEET.centreY - 6, 0.7),     // back of house
       sliding,
     ];
     state.brushTrail = [];
     for (let i = 0; i < 16; i++) {
-      state.brushTrail.push({ x: 640 - i * 24, y: 372 - i * 4.5 + Math.sin(i) * 7, a: 0.9 - i * 0.05, rot: 0.18 });
+      state.brushTrail.push({ x: 706 - i * 24, y: 366 - i * 4.2 + Math.sin(i) * 7, a: 0.9 - i * 0.05, rot: 0.18 });
     }
   } else if (name === 'aim') {
     state.end = 2; state.hammer = 'cpu';
