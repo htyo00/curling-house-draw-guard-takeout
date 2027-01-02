@@ -1,6 +1,6 @@
 // Stone physics: ice friction, curl from the turn, sweeping, and collisions.
 // A stone is { x, y, vx, vy, spin, team, moving, out, angle } in sheet pixels.
-import { SHEET, STONE_R, PHYSICS } from './config.js';
+import { SHEET, STONE_R, PHYSICS, ICE } from './config.js';
 
 export function makeStone(team, x, y) {
   return { x, y, vx: 0, vy: 0, spin: 0, team, moving: false, out: false, angle: 0, id: Math.random() };
@@ -9,18 +9,19 @@ export function speedOf(s) { return Math.hypot(s.vx, s.vy); }
 
 // Curl: the turn bends the stone sideways, more as it slows — the late break
 // that makes a draw swing around a guard. spin is +1 (in-turn) or -1 (out-turn).
-function curlAccel(speed, spin, sweeping) {
+function curlAccel(speed, spin, sweeping, ice) {
   const base = Math.min(9.5, 1350 / (speed + 90));
-  return spin * base * (sweeping ? PHYSICS.sweptCurl : 1);
+  return spin * base * ice.curl * (sweeping ? PHYSICS.sweptCurl : 1);
 }
 
-// Advance one stone by dt. `sweeping` only helps the stone being swept.
-export function stepStone(s, dt, sweeping) {
+// Advance one stone by dt. `sweeping` only helps the stone being swept, and
+// the ice condition scales both drag and curl for every stone on the sheet.
+export function stepStone(s, dt, sweeping, ice = ICE[1]) {
   const speed = speedOf(s);
   if (speed <= 0) { s.moving = false; return; }
   const ux = s.vx / speed, uy = s.vy / speed;
-  const drag = PHYSICS.friction * (sweeping ? PHYSICS.sweptFriction : 1);
-  const lat = curlAccel(speed, s.spin, sweeping);
+  const drag = PHYSICS.friction * ice.friction * (sweeping ? PHYSICS.sweptFriction : 1);
+  const lat = curlAccel(speed, s.spin, sweeping, ice);
   // Lateral direction is perpendicular to travel; spin picks the side.
   s.vx += (-uy * lat - ux * drag) * dt;
   s.vy += (ux * lat - uy * drag) * dt;
@@ -73,7 +74,7 @@ export function anyMoving(stones) {
 
 // Simulate a delivery with no other stones: the dotted aim line the player
 // reads before throwing, and the AI's way of checking a shot.
-export function predictPath(angle, weight, spin) {
+export function predictPath(angle, weight, spin, ice = ICE[1]) {
   const s = makeStone('you', SHEET.hackX, SHEET.centreY);
   s.vx = Math.cos(angle) * weight;
   s.vy = Math.sin(angle) * weight;
@@ -81,7 +82,7 @@ export function predictPath(angle, weight, spin) {
   const points = [];
   let t = 0;
   while (s.moving && !s.out && t < 14) {
-    stepStone(s, 1 / 60, false);
+    stepStone(s, 1 / 60, false, ice);
     t += 1 / 60;
     if (points.length === 0 || Math.hypot(s.x - points[points.length - 1].x, s.y - points[points.length - 1].y) > 26) {
       points.push({ x: s.x, y: s.y });

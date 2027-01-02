@@ -1,7 +1,8 @@
-// Curling House — a full curling match against a CPU skip.
-// Four ends, six stones a team, hammer to the team that does not score.
-// Draws curl around guards, takeouts clear the house, sweeping bends the line.
-import { VIEW, SHEET, MATCH, TEAMS, drawWeight } from './config.js';
+// Curling House Tournament — climb a ladder of three CPU skips, each match
+// four ends on its own ice condition, with a replay ghost of your last stone.
+// Six stones a team, hammer to the team that does not score. Draws curl
+// around guards, takeouts clear the house, sweeping bends the line.
+import { VIEW, SHEET, MATCH, TEAMS, OPPONENTS, ICE, drawWeight } from './config.js';
 import { makeStone, stepStone, collideStones, anyMoving, countStones, speedOf } from './physics.js';
 import { chooseCpuShot } from './ai.js';
 import { drawScene } from './render.js';
@@ -19,10 +20,14 @@ const state = {
   scores: { you: 0, cpu: 0 }, endScores: [],
   stonesLeft: { you: MATCH.stonesPerTeam, cpu: MATCH.stonesPerTeam },
   turnTeam: 'cpu', phase: 'aim',           // aim | cpuAim | sliding | endScore | gameOver
-  aim: { angle: 0, weight: drawWeight(), spin: 1 },
+  aim: { angle: 0, weight: drawWeight(ICE[0]), spin: 1 },
   message: '', subMessage: '', overlayTitle: '', overlayLines: [],
   shotStone: null, sweeping: false, sweepHeld: false,
   brushTrail: [], help: false, pointer: null, frozen: false,
+  // Tournament ladder: which skip, which ice, and the replay ghost — the
+  // recorded path of the last stone thrown, shown while you aim the next.
+  matchIndex: 0, opponent: OPPONENTS[0], ice: ICE[0], ladderWins: [],
+  ghostPath: [], ghostTeam: 'you', ghostOn: true, shotPath: [],
 };
 let phaseTimer = 0;
 let cpuPlan = null;
@@ -45,10 +50,10 @@ function startEnd() {
 }
 
 function beginTurn() {
-  state.aim = { angle: 0, weight: drawWeight(), spin: 1 };
+  state.aim = { angle: 0, weight: drawWeight(state.ice), spin: 1 };
   state.sweeping = false;
   if (state.turnTeam === 'cpu') {
-    cpuPlan = chooseCpuShot(state.stones, state.stonesLeft.cpu);
+    cpuPlan = chooseCpuShot(state.stones, state.stonesLeft.cpu, state.opponent, state.ice);
     state.aim = { angle: cpuPlan.angle, weight: cpuPlan.weight, spin: cpuPlan.spin };
     state.phase = 'cpuAim';
     phaseTimer = 1.15;
@@ -70,6 +75,7 @@ function throwStone() {
   s.moving = true;
   state.stones.push(s);
   state.shotStone = s;
+  state.shotPath = [{ x: s.x, y: s.y }]; // recorded for the replay ghost
   state.stonesLeft[state.turnTeam]--;
   state.phase = 'sliding';
   state.brushTrail = [];
@@ -79,6 +85,11 @@ function throwStone() {
 }
 
 function finishShot() {
+  // The stone just thrown becomes the replay ghost for the next aim.
+  if (state.shotPath.length > 4) {
+    state.ghostPath = state.shotPath;
+    state.ghostTeam = state.turnTeam;
+  }
   // Hog-line rule: a delivered stone that never crossed the hog line is removed.
   const s = state.shotStone;
   if (s && !s.out && s.x < SHEET.hogX) {
@@ -107,12 +118,19 @@ function finishEnd() {
     state.phase = 'gameOver';
     const won = state.scores.you > state.scores.cpu;
     const tied = state.scores.you === state.scores.cpu;
-    state.overlayTitle = tied ? 'MATCH TIED' : won ? 'YOU WIN THE MATCH 🏆' : 'CPU WINS THE MATCH';
+    const champion = won && state.matchIndex >= OPPONENTS.length - 1;
+    if (won) state.ladderWins[state.matchIndex] = true;
+    state.overlayTitle = champion ? 'TOURNAMENT CHAMPION 🏆'
+      : tied ? 'MATCH TIED'
+      : won ? `YOU BEAT ${state.opponent.short}!` : `${state.opponent.short} WINS THE MATCH`;
     state.overlayLines = [
-      `YOU ${state.scores.you} — ${state.scores.cpu} CPU`,
-      tied ? 'Honours even on the sheet' : won ? 'The hammer was well used' : 'The CPU skip takes it — run it back',
+      `YOU ${state.scores.you} — ${state.scores.cpu} ${state.opponent.short}`,
+      champion ? 'Three skips beaten — the house is yours'
+        : won ? `Next: ${OPPONENTS[state.matchIndex + 1].name} on ${ICE[state.matchIndex + 1].name}`
+        : tied ? 'A tie does not climb the ladder — play it again'
+        : 'The ladder stops here until you win this match',
     ];
-    say(state.overlayTitle, `Final score YOU ${state.scores.you} — ${state.scores.cpu} CPU`);
+    say(state.overlayTitle, `Final score YOU ${state.scores.you} — ${state.scores.cpu} ${state.opponent.short}`);
     return;
   }
   state.phase = 'endScore';
@@ -129,11 +147,24 @@ function finishEnd() {
   state.end++;
 }
 
+// R is context-aware: after a win it climbs the ladder, after a loss or tie
+// it retries the same skip, mid-match it restarts the match, and after the
+// championship it starts a fresh tournament.
 function restart() {
+  if (state.phase === 'gameOver') {
+    const won = state.scores.you > state.scores.cpu;
+    if (won && state.matchIndex < OPPONENTS.length - 1) state.matchIndex++;
+    else if (won) { state.matchIndex = 0; state.ladderWins = []; }
+  }
+  state.opponent = OPPONENTS[state.matchIndex];
+  state.ice = ICE[state.matchIndex];
   state.end = 1; state.hammer = 'you';
   state.scores = { you: 0, cpu: 0 }; state.endScores = [];
+  state.ghostPath = []; state.shotPath = [];
   state.frozen = false;
   startEnd();
+  say(`Match ${state.matchIndex + 1} of ${OPPONENTS.length} — ${state.opponent.name}, ${state.opponent.style}`,
+    `${state.ice.name}: ${state.ice.note}`);
 }
 
 attachInput(canvas, state, {
@@ -178,12 +209,18 @@ function update(dt) {
     const steps = 3;
     for (let i = 0; i < steps; i++) {
       for (const stone of state.stones) {
-        if (!stone.out && speedOf(stone) > 0) stepStone(stone, dt / steps, stone === s && state.sweeping);
+        if (!stone.out && speedOf(stone) > 0) {
+          stepStone(stone, dt / steps, stone === s && state.sweeping, state.ice);
+        }
       }
       const impact = collideStones(state.stones);
       if (impact > 45) sound.stoneClick(impact);
     }
     if (s && speedOf(s) > 20) {
+      const lastPt = state.shotPath[state.shotPath.length - 1];
+      if (!lastPt || Math.hypot(s.x - lastPt.x, s.y - lastPt.y) > 30) {
+        state.shotPath.push({ x: s.x, y: s.y });
+      }
       state.brushTrail.push({ x: s.x - 14, y: s.y, a: state.sweeping ? 0.95 : 0.4, rot: Math.atan2(s.vy, s.vx) });
       if (state.brushTrail.length > 90) state.brushTrail.shift();
     }

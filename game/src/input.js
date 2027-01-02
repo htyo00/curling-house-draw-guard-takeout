@@ -51,6 +51,7 @@ export function attachInput(canvas, state, actions) {
     const k = e.key.toLowerCase();
     if (k === 's' || k === 'shift') state.sweepHeld = true;
     if (k === 'h') state.help = !state.help;
+    if (k === 'g') state.ghostOn = !state.ghostOn; // replay ghost of the last stone
     if (k === 'm') actions.mute();
     if (k === 'r') actions.restart();
     if (state.phase !== 'aim' || state.turnTeam !== 'you') return;

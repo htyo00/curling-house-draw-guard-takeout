@@ -3,7 +3,7 @@
 // stones, two sweepers working in front of the sliding stone, the skip
 // calling the shot from the house, the thrower in the hack, and a broadcast
 // HUD (shot call, speed, distance to the button) along the bottom.
-import { VIEW, SHEET, STONE_R, TEAMS, MATCH, weightLabel, drawWeight } from './config.js';
+import { VIEW, SHEET, STONE_R, TEAMS, MATCH, OPPONENTS, weightLabel, drawWeight } from './config.js';
 import { predictPath, countStones, speedOf } from './physics.js';
 
 const DRAW_R = STONE_R + 5; // stones drawn larger than their physics radius
@@ -91,12 +91,31 @@ function makeIce() {
     g.beginPath(); g.arc(SHEET.houseX, SHEET.centreY, r, 0, 7); g.stroke();
   }
   label(g, '12 FT', SHEET.houseX, SHEET.centreY + SHEET.houseR - 16, 13, '#ffffff', 'center', 900);
-  // Hack: the foothold the delivery starts from, with team bench behind it.
-  g.fillStyle = '#37474f';
-  roundRect(g, SHEET.hackX - 30, SHEET.centreY - 38, 16, 30, 4); g.fill();
-  roundRect(g, SHEET.hackX - 30, SHEET.centreY + 8, 16, 30, 4); g.fill();
+  // Delivery lane: chevrons down the centre line so the empty left of the
+  // sheet still reads as the run-up, plus painted rings behind the hack.
+  g.strokeStyle = 'rgba(21,101,192,0.35)'; g.lineWidth = 7; g.lineCap = 'round';
+  for (let x = 210; x <= 330; x += 40) {
+    line(g, x, SHEET.centreY - 26, x + 22, SHEET.centreY);
+    line(g, x, SHEET.centreY + 26, x + 22, SHEET.centreY);
+  }
+  for (const [r, c] of [[86, 'rgba(21,101,192,0.20)'], [58, 'rgba(247,251,255,0.55)'],
+                        [34, 'rgba(198,40,40,0.28)']]) {
+    g.fillStyle = c;
+    g.beginPath(); g.arc(SHEET.hackX, SHEET.centreY, r, 0, 7); g.fill();
+  }
+  label(g, 'DELIVERY', 272, SHEET.centreY + 62, 14, 'rgba(13,71,161,0.75)', 'center', 900);
+  // Hack: the foothold the delivery starts from, big and labelled so it
+  // reads at thumbnail size instead of two black smudges.
+  for (const hy of [SHEET.centreY - 44, SHEET.centreY + 12]) {
+    g.fillStyle = '#263238';
+    roundRect(g, SHEET.hackX - 36, hy, 24, 32, 5); g.fill();
+    g.strokeStyle = '#ffffff'; g.lineWidth = 3;
+    roundRect(g, SHEET.hackX - 36, hy, 24, 32, 5); g.stroke();
+    g.fillStyle = '#d7263d';
+    g.fillRect(SHEET.hackX - 32, hy + 6, 16, 7);
+  }
+  label(g, 'HACK', SHEET.hackX - 24, SHEET.centreY + 66, 14, '#37474f', 'center', 900);
   label(g, 'HOG LINE', SHEET.hogX + 52, SHEET.sideTop + 18, 13, '#b71c1c', 'center', 900);
-  label(g, 'THE HOUSE', SHEET.houseX, SHEET.sideTop + 18, 13, '#0d47a1', 'center', 900);
   return c;
 }
 
@@ -271,28 +290,35 @@ function drawSweepers(g, state, time) {
 // shot in a speech bubble; the thrower waits in the hack.
 function drawSkipAndThrower(g, state, time) {
   const skipTeam = state.turnTeam;
-  const sx = SHEET.houseX + 158, sy = SHEET.centreY - 118;
+  const sx = SHEET.houseX + 140, sy = SHEET.centreY - 112;
   drawBroom(g, sx - 34, sy + 44, 0.5, TEAMS[skipTeam].handle, 54);
   drawCurler(g, sx, sy, skipTeam, { scale: 1.18, skin: 2, lean: 0.08, armX: 26, armY: 30 });
   const call = shotCall(state);
   if (call) {
-    g.font = '900 16px system-ui, sans-serif';
-    const w = g.measureText(call).width + 30;
-    const bx = Math.min(sx - w / 2, VIEW.w - w - 14), by = sy - 104;
+    // Bubble is clamped fully inside the frame with a margin, tail and all,
+    // so a long call never runs off the right edge of the screenshot.
+    g.font = '900 15px system-ui, sans-serif';
+    const w = g.measureText(call).width + 28;
+    const bx = Math.max(16, Math.min(sx - w / 2, VIEW.w - w - 20));
+    const by = Math.max(164, sy - 100);
+    const tailX = Math.max(bx + 18, Math.min(sx, bx + w - 18));
     g.fillStyle = '#ffffff';
     roundRect(g, bx, by, w, 34, 12); g.fill();
+    g.strokeStyle = 'rgba(13,42,74,0.35)'; g.lineWidth = 2;
+    roundRect(g, bx, by, w, 34, 12); g.stroke();
+    g.fillStyle = '#ffffff';
     g.beginPath();
-    g.moveTo(sx - 8, by + 34); g.lineTo(sx + 10, by + 34); g.lineTo(sx, by + 48);
+    g.moveTo(tailX - 8, by + 33); g.lineTo(tailX + 10, by + 33); g.lineTo(tailX, by + 47);
     g.closePath(); g.fill();
-    label(g, call, bx + w / 2, by + 17.5, 16, '#0d2a4a', 'center', 900);
+    label(g, call, bx + w / 2, by + 17.5, 15, '#0d2a4a', 'center', 900);
   }
   // Thrower in the hack while aiming; a teammate watches from the bench.
   if (state.phase === 'aim' || state.phase === 'cpuAim') {
     drawCurler(g, SHEET.hackX - 52, SHEET.centreY - 6, state.turnTeam,
       { scale: 1.2, skin: 1, lean: 0.42, armX: 46, armY: 34 });
   }
-  drawCurler(g, 104, SHEET.sideTop + 52, 'you', { scale: 0.95, skin: 0, lean: 0.05, armX: 18, armY: 24 });
-  drawCurler(g, 104, SHEET.sideBottom - 52, 'cpu', { scale: 0.95, skin: 2, lean: 0.05, armX: 18, armY: 24 });
+  // (Bench curlers removed in v3: the tournament ladder and ice panels now
+  // carry the left corners, which say more at thumbnail size.)
 }
 
 function shotCall(state) {
@@ -302,33 +328,119 @@ function shotCall(state) {
     return speedOf(s) > 300 ? 'TAKEOUT — HIT IT!' : 'DRAW TO THE BUTTON!';
   }
   if (state.phase === 'aim') return 'DRAW AROUND THE GUARD!';
-  if (state.phase === 'cpuAim') return 'CPU SKIP IS CALLING…';
+  if (state.phase === 'cpuAim') return `${state.opponent.short} IS CALLING…`;
   if (state.phase === 'endScore') return 'COUNT THEM UP!';
   return '';
 }
 
 function drawAim(g, state) {
   const { angle, weight, spin } = state.aim;
-  const p = predictPath(angle, weight, spin);
+  const p = predictPath(angle, weight, spin, state.ice);
   g.fillStyle = 'rgba(13,71,161,0.9)';
   for (let i = 1; i < p.points.length; i++) {
     const pt = p.points[i];
     g.beginPath(); g.arc(pt.x, pt.y, 4.6 - Math.min(2, i * 0.06), 0, 7); g.fill();
   }
-  g.strokeStyle = TEAMS[state.turnTeam].handle; g.lineWidth = 3.5;
-  g.setLineDash([7, 5]);
-  g.beginPath(); g.arc(p.stop.x, p.stop.y, DRAW_R + 4, 0, 7); g.stroke();
-  g.setLineDash([]);
-  const aimText = p.out ? 'THROUGH THE HOUSE' : weightLabel(weight);
-  g.font = '900 16px system-ui, sans-serif';
-  const aw = g.measureText(aimText).width + 26;
-  const ax2 = Math.min(Math.max(p.stop.x, 200), 1120);
-  g.fillStyle = 'rgba(8,22,40,0.9)';
-  roundRect(g, ax2 - aw / 2, p.stop.y - 78, aw, 30, 15); g.fill();
-  label(g, aimText, ax2, p.stop.y - 62, 16, '#ffd54f', 'center', 900);
   const tx = SHEET.hackX + Math.cos(angle) * 700, ty = SHEET.centreY + Math.sin(angle) * 700;
   g.strokeStyle = '#e65100'; g.lineWidth = 3.5;
   line(g, tx, ty - 18, tx, ty + 18); line(g, tx - 11, ty, tx + 11, ty);
+  return p;
+}
+
+// Drawn AFTER the stones, so the weight label and stop ring sit on top of
+// the house instead of being covered by the stones already in it. The label
+// hangs above the predicted stop point on a leader line, clamped in frame.
+function drawAimLabel(g, state, p) {
+  g.strokeStyle = TEAMS[state.turnTeam].handle; g.lineWidth = 4;
+  g.setLineDash([7, 5]);
+  g.beginPath(); g.arc(p.stop.x, p.stop.y, DRAW_R + 5, 0, 7); g.stroke();
+  g.setLineDash([]);
+  const aimText = p.out ? 'THROUGH THE HOUSE' : weightLabel(state.aim.weight, state.ice);
+  g.font = '900 16px system-ui, sans-serif';
+  const aw = g.measureText(aimText).width + 28;
+  const ax2 = Math.max(aw / 2 + 16, Math.min(p.stop.x, VIEW.w - aw / 2 - 16));
+  const ay = Math.max(196, p.stop.y - 96);
+  g.strokeStyle = 'rgba(8,22,40,0.75)'; g.lineWidth = 2.5;
+  line(g, ax2, ay + 16, p.stop.x, p.stop.y - DRAW_R - 8);
+  g.fillStyle = 'rgba(8,22,40,0.94)';
+  roundRect(g, ax2 - aw / 2, ay - 16, aw, 32, 16); g.fill();
+  g.strokeStyle = '#ffd54f'; g.lineWidth = 2;
+  roundRect(g, ax2 - aw / 2, ay - 16, aw, 32, 16); g.stroke();
+  label(g, aimText, ax2, ay + 1, 16, '#ffd54f', 'center', 900);
+}
+
+// Replay ghost: translucent stones along the path the last thrown stone
+// actually took, so the next aim is read against real evidence. G toggles it.
+function drawReplayGhost(g, state) {
+  if (!state.ghostOn || !state.ghostPath || state.ghostPath.length < 4) return;
+  const team = TEAMS[state.ghostTeam] || TEAMS.you;
+  g.save();
+  g.strokeStyle = 'rgba(21,101,192,0.55)'; g.lineWidth = 3; g.setLineDash([4, 7]);
+  g.beginPath();
+  state.ghostPath.forEach((pt, i) => i ? g.lineTo(pt.x, pt.y) : g.moveTo(pt.x, pt.y));
+  g.stroke(); g.setLineDash([]);
+  g.globalAlpha = 0.82;
+  for (let i = 2; i < state.ghostPath.length; i += 3) {
+    const pt = state.ghostPath[i];
+    g.fillStyle = '#b3e5fc';
+    g.beginPath(); g.arc(pt.x, pt.y, 13, 0, 7); g.fill();
+    g.strokeStyle = '#0d47a1'; g.lineWidth = 3; g.stroke();
+    g.fillStyle = team.handle;
+    roundRect(g, pt.x - 8, pt.y - 3.5, 16, 7, 3.5); g.fill();
+  }
+  g.restore();
+  if (state.phase === 'sliding') return; // chip only while aiming
+  const mid = state.ghostPath[Math.floor(state.ghostPath.length / 2)];
+  const text = 'REPLAY GHOST — last stone (G)';
+  g.font = '900 13px system-ui, sans-serif';
+  const w = g.measureText(text).width + 24;
+  const bx = Math.max(16, Math.min(mid.x - w / 2, VIEW.w - w - 16));
+  const by = Math.min(SHEET.sideBottom - 44, mid.y + 34);
+  g.fillStyle = 'rgba(8,22,40,0.88)';
+  roundRect(g, bx, by, w, 26, 13); g.fill();
+  label(g, text, bx + w / 2, by + 13.5, 13, '#b3e5fc', 'center', 900);
+}
+
+// Left-corner broadcast panels: the tournament ladder (who is beaten, who is
+// next) and the ice condition with the stone racks. This is the depth the
+// screenshot has to show — three skips, three ices, one champion.
+function drawLadderPanels(g, state) {
+  const x = 82, w = 268;
+  g.fillStyle = 'rgba(8,22,40,0.9)';
+  roundRect(g, x, 196, w, 108, 14); g.fill();
+  g.strokeStyle = '#ffb300'; g.lineWidth = 2;
+  roundRect(g, x, 196, w, 108, 14); g.stroke();
+  label(g, '🏆 TOURNAMENT LADDER', x + 16, 216, 15, '#ffd54f', 'left', 900);
+  OPPONENTS.forEach((opp, i) => {
+    const y = 240 + i * 22;
+    const beaten = state.ladderWins && state.ladderWins[i];
+    const current = i === state.matchIndex;
+    label(g, beaten ? '✓' : current ? '▶' : '·', x + 18, y, 16,
+      beaten ? '#66bb6a' : current ? '#ffd54f' : '#78909c', 'center', 900);
+    label(g, `${i + 1}. ${opp.name}`, x + 36, y, 14.5,
+      current ? '#ffffff' : beaten ? '#a5d6a7' : '#90a4ae', 'left', 900);
+    label(g, ['draws', 'takeouts', 'champion'][i], x + w - 14, y, 11.5, '#9fc7ea', 'right', 600);
+  });
+  // Ice panel with both teams' remaining stones as racks.
+  g.fillStyle = 'rgba(8,22,40,0.9)';
+  roundRect(g, x, 498, w, 104, 14); g.fill();
+  g.strokeStyle = '#42a5f5'; g.lineWidth = 2;
+  roundRect(g, x, 498, w, 104, 14); g.stroke();
+  label(g, `❄ ${state.ice.name}`, x + 16, 520, 16, '#b3e5fc', 'left', 900);
+  label(g, state.ice.note, x + 16, 542, 12.5, '#cfe6f7', 'left', 600);
+  ['you', 'cpu'].forEach((id, row) => {
+    const y = 566 + row * 24, team = TEAMS[id];
+    label(g, id === 'you' ? 'YOU' : state.opponent.short, x + 16, y, 12, '#ffffff', 'left', 900);
+    for (let i = 0; i < MATCH.stonesPerTeam; i++) {
+      const sx = x + 86 + i * 28;
+      g.fillStyle = i < state.stonesLeft[id] ? '#e8f2fa' : 'rgba(255,255,255,0.16)';
+      g.beginPath(); g.arc(sx, y, 10, 0, 7); g.fill();
+      if (i < state.stonesLeft[id]) {
+        g.fillStyle = team.handle;
+        roundRect(g, sx - 6, y - 2.5, 12, 5, 2.5); g.fill();
+      }
+    }
+  });
 }
 
 function drawScoreboard(g, state) {
@@ -336,21 +448,22 @@ function drawScoreboard(g, state) {
   g.fillRect(0, 0, VIEW.w, 146);
   g.fillStyle = '#ffb300'; g.fillRect(0, 146, VIEW.w, 4);
   label(g, 'CURLING HOUSE', 28, 38, 34, '#ffffff', 'left', 900);
-  label(g, 'Draw · Guard · Takeout — beat the CPU skip', 30, 72, 16, '#9fc7ea', 'left', 600);
+  label(g, 'Tournament — beat 3 CPU skips · Draw · Guard · Takeout', 30, 72, 16, '#9fc7ea', 'left', 600);
   label(g, state.message, 30, 108, 19, '#ffd54f', 'left', 800);
   label(g, state.subMessage, 30, 132, 14.5, '#cfe6f7', 'left', 600);
 
   const cx = 640;
-  label(g, `END ${Math.min(state.end, MATCH.ends)} / ${MATCH.ends}`, cx, 34, 22, '#ffffff', 'center', 900);
+  label(g, `MATCH ${state.matchIndex + 1}/3 vs ${state.opponent.short} · END ${Math.min(state.end, MATCH.ends)}/${MATCH.ends}`,
+    cx, 34, 21, '#ffffff', 'center', 900);
   const hammerTeam = TEAMS[state.hammer];
   g.fillStyle = hammerTeam.handle;
   roundRect(g, cx - 118, 52, 236, 34, 17); g.fill();
-  label(g, `🔨 HAMMER: ${hammerTeam.name}`, cx, 70, 19, '#ffffff', 'center', 900);
+  label(g, `🔨 HAMMER: ${state.hammer === 'cpu' ? state.opponent.short : 'YOU'}`, cx, 70, 19, '#ffffff', 'center', 900);
   const count = countStones(state.stones);
-  label(g, count.team ? `Counting: ${TEAMS[count.team].name} × ${count.count}` : 'House is open',
+  label(g, count.team ? `Counting: ${count.team === 'cpu' ? state.opponent.short : 'YOU'} × ${count.count}` : 'House is open',
     cx, 108, 17, '#ffd54f', 'center', 800);
   label(g, state.phase === 'aim' && state.turnTeam === 'you'
-    ? 'Your stone — aim, set weight, throw' : `To throw: ${TEAMS[state.turnTeam].name}`,
+    ? 'Your stone — aim, set weight, throw' : `To throw: ${state.turnTeam === 'cpu' ? state.opponent.short : 'YOU'}`,
     cx, 132, 14.5, '#cfe6f7', 'center', 600);
 
   const tx = 880, tw = 372;
@@ -363,7 +476,7 @@ function drawScoreboard(g, state) {
     const y = 64 + row * 40, team = TEAMS[id];
     g.fillStyle = team.handle;
     g.beginPath(); g.arc(tx + 24, y, 10, 0, 7); g.fill();
-    label(g, team.name, tx + 52, y, 16, '#ffffff', 'center', 900);
+    label(g, id === 'cpu' ? state.opponent.short : team.name, tx + 52, y, 15, '#ffffff', 'center', 900);
     for (let e = 0; e < MATCH.ends; e++) {
       const v = state.endScores[e] ? state.endScores[e][id] : null;
       label(g, v === null ? '·' : String(v), tx + 96 + e * 44, y, 17,
@@ -380,12 +493,12 @@ function drawScoreboard(g, state) {
 function drawWeightMeter(g, state) {
   if (state.phase !== 'aim' || state.turnTeam !== 'you') return;
   const x = 96, y = 682, w = 620, h = 16;
-  const d = drawWeight();
+  const d = drawWeight(state.ice);
   const frac = (v) => Math.max(0, Math.min(1, (v - 170) / (500 - 170)));
   g.fillStyle = 'rgba(8,22,40,0.92)';
   roundRect(g, x - 14, y - 30, w + 210, 62, 12); g.fill();
-  label(g, 'WEIGHT', x, y - 16, 14, '#9fc7ea', 'left', 900);
-  label(g, state.aim.spin > 0 ? '↻ IN-TURN (Q/E)' : '↺ OUT-TURN (Q/E)', x + 110, y - 16, 14, '#ffd54f', 'left', 800);
+  label(g, `WEIGHT · ${state.ice.name}`, x, y - 16, 14, '#9fc7ea', 'left', 900);
+  label(g, state.aim.spin > 0 ? '↻ IN-TURN (Q/E)' : '↺ OUT-TURN (Q/E)', x + 268, y - 16, 14, '#ffd54f', 'left', 800);
   const zones = [[170, d * 0.82, '#66bb6a'], [d * 0.82, d * 1.07, '#42a5f5'],
                  [d * 1.07, d * 1.22, '#ffa726'], [d * 1.22, 500, '#ef5350']];
   for (const [a, b, colour] of zones) {
@@ -422,14 +535,14 @@ function drawBroadcastHud(g, state) {
     ['SHOT CALL', call, '#ffd54f'],
     ['SPEED', `${speed} km/h`, '#ffffff'],
     ['TO BUTTON', `${dist} m`, '#ffffff'],
-    ['CURL', curl, '#90caf9'],
+    ['ICE / CURL', `${state.ice.name.split(' ')[0]} ${curl}`, '#90caf9'],
     ['SWEEP', state.sweeping ? 'HARD! 🔥' : 'hold S', state.sweeping ? '#ff8a65' : '#9fc7ea'],
   ];
-  const widths = [430, 190, 190, 200, 180];
+  const widths = [372, 168, 176, 262, 176];
   let x = 48;
   cells.forEach(([k, v, colour], i) => {
     label(g, k, x, y + 17, 12, '#9fc7ea', 'left', 900);
-    label(g, v, x, y + 40, i === 0 ? 19 : 20, colour, 'left', 900);
+    label(g, v, x, y + 40, i === 0 ? 19 : i === 3 ? 18 : 20, colour, 'left', 900);
     x += widths[i];
     if (i < cells.length - 1) {
       g.fillStyle = 'rgba(255,255,255,0.18)';
@@ -447,12 +560,12 @@ function drawOverlay(g, state) {
     label(g, state.overlayTitle, 640, 288, 34, '#ffffff', 'center', 900);
     state.overlayLines.forEach((t, i) =>
       label(g, t, 640, 336 + i * 34, 20, i === 0 ? '#ffd54f' : '#e3f2fd', 'center', 800));
-    label(g, state.phase === 'gameOver' ? 'Press R for a new match' : 'Next end starting…',
+    label(g, state.phase === 'gameOver' ? 'Press R — next skip, retry, or new tournament' : 'Next end starting…',
       640, 420, 16, '#9fc7ea', 'center', 700);
   }
   if (state.help) {
     g.fillStyle = 'rgba(8,22,40,0.92)';
-    roundRect(g, 300, 190, 680, 330, 18); g.fill();
+    roundRect(g, 290, 176, 700, 368, 18); g.fill();
     const lines = [
       'HOW TO PLAY', '',
       'Mouse aims the broom · wheel or ↑/↓ sets weight · ←/→ fine aim',
@@ -461,8 +574,10 @@ function drawOverlay(g, state) {
       'Hold S (or hold mouse) while it slides to SWEEP: farther + straighter',
       'Closest stone to the button scores; only one team scores per end',
       'The team that does not score keeps / gains the hammer (last stone)',
-      'Stones short of the hog line or past the back line are removed',
-      'R restart match · M mute · H close help',
+      'Tournament: beat Pippa, Marco, then Vera — each on different ice',
+      'Keen ice runs long · swingy ice breaks late · heavy ice dies early',
+      'G toggles the replay ghost of the last stone thrown',
+      'R next skip / retry / restart · M mute · H close help',
     ];
     lines.forEach((t, i) => label(g, t, 640, 228 + i * 30, i === 0 ? 26 : 17,
       i === 0 ? '#ffd54f' : '#e3f2fd', 'center', i === 0 ? 900 : 600));
@@ -475,12 +590,15 @@ export function drawScene(g, state, time) {
   g.fillStyle = '#0a1c33'; g.fillRect(0, 650, VIEW.w, 70);
   drawSkipAndThrower(g, state, time);
   drawSweepers(g, state, time);
-  if (state.phase === 'aim') drawAim(g, state);
+  drawReplayGhost(g, state);
+  const aimPath = state.phase === 'aim' ? drawAim(g, state) : null;
   const counting = new Set(countStones(state.stones).counting);
   for (const s of state.stones) if (!s.out) drawStone(g, s, counting.has(s), time);
   if (state.phase === 'aim' || state.phase === 'cpuAim') {
     drawStone(g, { x: SHEET.hackX, y: SHEET.centreY, team: state.turnTeam, angle: state.aim.spin * 0.5 }, false, time);
   }
+  if (aimPath) drawAimLabel(g, state, aimPath); // on top of the stones
+  drawLadderPanels(g, state);
   drawScoreboard(g, state);
   drawWeightMeter(g, state);
   drawBroadcastHud(g, state);

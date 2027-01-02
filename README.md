@@ -2,17 +2,21 @@
 [![rank](https://make.fun/badge/best-curling-game-20261228-2125/htyo00/curling-house-draw-guard-takeout/rank.svg)](https://make.fun/c/best-curling-game-20261228-2125)
 [![reward](https://make.fun/badge/best-curling-game-20261228-2125/htyo00/curling-house-draw-guard-takeout/reward.svg)](https://make.fun/c/best-curling-game-20261228-2125)
 
-# Curling House Arena — sweepers, skip calls, draw & takeout vs the CPU
+# Curling House Tournament — 3 CPU skips, ice conditions, replay ghost, draw & takeout
 
-A complete curling match in the browser, built for the
+A complete curling tournament in the browser, built for the
 [make.fun best curling game bounty](https://make.fun/c/best-curling-game-20261228-2125)
-($100). Four ends, six stones a team, the hammer to the team that does not
-score, and a CPU skip that calls draws, guards and takeouts by simulating
-deliveries against the same physics you throw with. The arena is alive:
-crowd and ad boards around the sheet, two sweepers in team jackets working
-in front of the sliding stone, the skip calling the shot from the house in
-a speech bubble, and a broadcast HUD with shot call, live speed and
-distance to the button.
+($100). Climb a ladder of three CPU skips — Pippa Pebble the draw artist,
+Marco Hammer the takeout merchant, and champion Vera Button — each match
+four ends, six stones a team, the hammer to the team that does not score.
+Every match is played on its own ice: keen ice runs long, swingy ice breaks
+late around guards, heavy ice dies early and begs for sweeping; the physics,
+the weight meter and the CPU's shot solver all read the same ice. A replay
+ghost shows the path the last stone actually took while you aim the next.
+The arena is alive: crowd and ad boards around the sheet, two sweepers in
+team jackets working in front of the sliding stone, the skip calling the
+shot from the house in a speech bubble, a tournament ladder and ice panel,
+and a broadcast HUD with shot call, live speed and distance to the button.
 
 ![Cover](screenshots/1-cover.jpg)
 
@@ -39,14 +43,16 @@ WebAudio.
   farther and straighter, brushes and trail on the ice.
 - Closest stone to the button scores, only one team scores per end, stones
   short of the hog line or past the back line are removed, and the hammer
-  (last stone) passes to the team that did not score. R restarts, M mutes,
-  H shows help.
+  (last stone) passes to the team that did not score.
+- **G** toggles the replay ghost of the last stone thrown. **R** climbs to
+  the next skip after a win, retries the same skip after a loss, and starts
+  a fresh tournament after the championship. M mutes, H shows help.
 
 ## Structure
 
-- `game/src/config.js` — sheet geometry, teams, match shape
+- `game/src/config.js` — sheet geometry, teams, tournament ladder, ice conditions
 - `game/src/physics.js` — friction, curl, sweeping, collisions, counting
-- `game/src/ai.js` — the CPU skip's shot selection and line solving
+- `game/src/ai.js` — each CPU skip's shot selection, line solving and skill-scaled error
 - `game/src/render.js` — arena, crowd, curlers, house, stones, broadcast HUD
 - `game/src/input.js` — mouse and keyboard
 - `game/src/audio.js` — synthesised rink sounds
